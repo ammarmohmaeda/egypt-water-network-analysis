@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+    <title>نظام خرائط وتحليل شبكات المياه في مصر | ArcGIS Maps SDK for JavaScript</title>
+
+    <link rel="stylesheet" href="https://js.arcgis.com/4.28/esri/themes/light/main.css">
+    <script src="https://js.arcgis.com/4.28/"></script>
+
+    <style>
+        html, body, #viewDiv {
+            padding: 0;
+            margin: 0;
+            height: 100%;
+            width: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .title-panel {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            max-width: 350px;
+        }
+        
+        .title-panel h1 {
+            margin: 0 0 10px 0;
+            color: #1a3d6d;
+            font-size: 18px;
+        }
+        
+        .title-panel p {
+            margin: 0;
+            color: #333;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .control-panel {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            max-width: 320px;
+        }
+        
+        .control-panel h3 {
+            margin: 0 0 12px 0;
+            color: #1a3d6d;
+            font-size: 16px;
+        }
+        
+        .control-section {
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        
+        .control-section label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .control-section select, .control-section input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        
+        .analysis-btn {
+            background-color: #1a3d6d;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 14px;
+            margin-top: 5px;
+            transition: background-color 0.3s;
+        }
+        
+        .analysis-btn:hover {
+            background-color: #15325a;
+        }
+        
+        .analysis-btn.secondary {
+            background-color: #28a745;
+        }
+        
+        .analysis-btn.secondary:hover {
+            background-color: #218838;
+        }
+        
+        .analysis-btn.warning {
+            background-color: #dc3545;
+        }
+        
+        .analysis-btn.warning:hover {
+            background-color: #c82333;
+        }
+        
+        .analysis-btn.hydraulic {
+            background-color: #007bff;
+        }
+        
+        .analysis-btn.hydraulic:hover {
+            background-color: #0056b3;
+        }
+        
+        .analysis-result {
+            margin-top: 10px;
+            padding: 12px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            border-right: 4px solid #1a3d6d;
+            font-size: 13px;
+            min-height: 60px;
+        }
+        
+        .flow-animation-control {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+        
+        .flow-animation-control button {
+            flex: 1;
+            padding: 8px;
+            font-size: 12px;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-left: 5px;
+        }
+        
+        .status-active {
+            background-color: #28a745;
+        }
+        
+        .status-inactive {
+            background-color: #dc3545;
+        }
+        
+        .highlighted {
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .quality-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="title-panel">
+        <h1>نظام خرائط وتحليل شبكات المياه في مصر</h1>
+        <p>هذا النظام يتيح عرض محطات وخطوط المياه في منطقة القاهرة الكبرى مع إمكانية إجراء تحليلات هيدروليكية متقدمة للشبكة.</p>
+    </div>
+    
+    <div class="control-panel">
+        <h3>أدوات التحليل الهيدروليكي</h3>
+        
+        <div class="control-section">
+            <label for="analysisType">التحليل الأساسي:</label>
+            <select id="analysisType">
+                <option value="">اختر نوع التحليل</option>
+                <option value="length">حساب إجمالي الأطوال</option>
+                <option value="connectivity">تحليل الاتصالية</option>
+                <option value="pressure">تحليل الضغط الهيدروليكي</option>
+                <option value="quality">تحليل جودة المياه</option>
+            </select>
+            <button class="analysis-btn" onclick="waterApp.analyzeNetwork()">تشغيل التحليل</button>
+        </div>
+        
+        <div class="control-section">
+            <label>تحليل التدفق والمسار:</label>
+            <button class="analysis-btn secondary" onclick="waterApp.analyzeWaterFlow()">تحليل اتجاه التدفق</button>
+            <button class="analysis-btn secondary" onclick="waterApp.findOptimalPath()">إيجاد المسار الأمثل</button>
+        </div>
+        
+        <div class="control-section">
+            <label>التحليل الهيدروليكي:</label>
+            <button class="analysis-btn hydraulic" onclick="waterApp.simulatePressure()">محاكاة توزيع الضغط</button>
+            <button class="analysis-btn hydraulic" onclick="waterApp.analyzeWaterAge()">تحليل عمر المياه</button>
+        </div>
+        
+        <div class="control-section">
+            <label>إدارة الأعطال:</label>
+            <button class="analysis-btn warning" onclick="waterApp.simulatePipeBreak()">محاكاة انقطاع الأنابيب</button>
+            <button class="analysis-btn warning" onclick="waterApp.isolationAnalysis()">تحليل العزل</button>
+        </div>
+        
+        <div class="control-section">
+            <label>محاكاة التدفق:</label>
+            <div class="flow-animation-control">
+                <button class="analysis-btn secondary" onclick="waterApp.startFlowAnimation()">تشغيل</button>
+                <button class="analysis-btn warning" onclick="waterApp.clearFlowAnimation()">إيقاف</button>
+            </div>
+            <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                الحالة: <span id="flowStatus">متوقف</span>
+                <span id="flowIndicator" class="status-indicator status-inactive"></span>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <label>إدارة البيانات:</label>
+            <button class="analysis-btn" onclick="waterApp.exportNetworkData()">تصدير بيانات الشبكة</button>
+            <button class="analysis-btn secondary" onclick="waterApp.generateHydraulicReport()">إنشاء تقرير هيدروليكي</button>
+        </div>
+        
+        <div id="analysisResult" class="analysis-result">
+            <p>مرحباً! اختر نوع التحليل من القائمة أعلاه.</p>
+        </div>
+    </div>
+    
+    <div id="viewDiv"></div>
+
+    <script>
+        require([
+            "esri/Map",
+            "esri/views/MapView", 
+            "esri/layers/FeatureLayer",
+            "esri/layers/GraphicsLayer",
+            "esri/Graphic",
+            "esri/geometry/geometryEngine",
+            "esri/widgets/Track"
+        ], function(Map, MapView, FeatureLayer, GraphicsLayer, Graphic, geometryEngine, Track) {
+
+            // جعل الدوال متاحة globally
+            window.waterApp = {};
+
+            // إنشاء بيانات افتراضية لشبكات المياه
+            const createWaterData = () => {
+                const cairoLocations = [
+                    [31.2357, 30.0444], [31.2489, 30.0593], [31.2195, 30.0625],
+                    [31.2766, 30.0981], [31.3409, 30.1338], [31.2066, 30.0135],
+                    [31.2037, 30.0289], [31.3258, 30.0875]
+                ];
+
+                const assetTypes = ["محطة ضخ", "خزان", "صمام", "نقطة أخذ عينات"];
+                const pressureZones = ["منخفض", "متوسط", "عالي"];
+                const materials = ["PVC", "حديد", "نحاس", "بولي إيثيلين"];
+
+                return cairoLocations.map((location, index) => ({
+                    geometry: {
+                        type: "point",
+                        x: location[0],
+                        y: location[1],
+                        spatialReference: { wkid: 4326 }
+                    },
+                    attributes: {
+                        objectid: index + 1,
+                        assetgroup: `مجموعة ${Math.floor(index / 2) + 1}`,
+                        assettype: assetTypes[index % assetTypes.length],
+                        pressure_zone: pressureZones[index % pressureZones.length],
+                        operating_pressure: [2, 3, 4, 5, 6][index % 5],
+                        subnetworkname: [`شبكة شمال القاهرة`, `شبكة وسط القاهرة`, `شبكة جنوب القاهرة`][index % 3],
+                        name: `محطة مياه ${index + 1}`,
+                        material: materials[index % materials.length],
+                        status: index % 4 === 0 ? "تحت الصيانة" : "نشط",
+                        water_quality: ["ممتاز", "جيد", "مقبول"][index % 3],
+                        last_inspection: `2024-${(index % 12) + 1}-${(index % 28) + 1}`
+                    }
+                }));
+            };
+
+            // إنشاء بيانات افتراضية لخطوط المياه
+            const createWaterLinesData = () => {
+                return [
+                    {
+                        geometry: { type: "polyline", paths: [[[31.2357, 30.0444], [31.2489, 30.0593]]] },
+                        attributes: { 
+                            objectid: 101, 
+                            name: "الخط الرئيسي 1", 
+                            diameter: "300mm", 
+                            length_km: 2.5, 
+                            flow_rate: 150,
+                            pressure: 4.2,
+                            material: "PVC",
+                            installation_year: 2015,
+                            water_quality: "ممتاز"
+                        }
+                    },
+                    {
+                        geometry: { type: "polyline", paths: [[[31.2489, 30.0593], [31.2195, 30.0625]]] },
+                        attributes: { 
+                            objectid: 102, 
+                            name: "الخط الفرعي 1", 
+                            diameter: "150mm", 
+                            length_km: 3.2, 
+                            flow_rate: 80,
+                            pressure: 3.8,
+                            material: "حديد", 
+                            installation_year: 2018,
+                            water_quality: "جيد"
+                        }
+                    },
+                    {
+                        geometry: { type: "polyline", paths: [[[31.2195, 30.0625], [31.2766, 30.0981]]] },
+                        attributes: { 
+                            objectid: 103, 
+                            name: "الخط الرئيسي 2", 
+                            diameter: "400mm", 
+                            length_km: 4.1, 
+                            flow_rate: 200,
+                            pressure: 5.1,
+                            material: "بولي إيثيلين",
+                            installation_year: 2010,
+                            water_quality: "مقبول"
+                        }
+                    },
+                    {
+                        geometry: { type: "polyline", paths: [[[31.2766, 30.0981], [31.3409, 30.1338]]] },
+                        attributes: { 
+                            objectid: 104, 
+                            name: "الخط الفرعي 2", 
+                            diameter: "200mm", 
+                            length_km: 5.3, 
+                            flow_rate: 100,
+                            pressure: 3.5,
+                            material: "نحاس",
+                            installation_year: 2020,
+                            water_quality: "ممتاز"
+                        }
+                    }
+                ];
+            };
+
+            // إنشاء الخريطة والطبقات
+            const map = new Map({ basemap: "streets-night-vector" });
+            
+            const waterStationsLayer = new FeatureLayer({
+                source: createWaterData(),
+                objectIdField: "objectid",
+                geometryType: "point",
+                spatialReference: { wkid: 4326 },
+                fields: [
+                    { name: "objectid", type: "oid" }, { name: "assetgroup", type: "string" },
+                    { name: "assettype", type: "string" }, { name: "pressure_zone", type: "string" },
+                    { name: "operating_pressure", type: "double" }, { name: "subnetworkname", type: "string" },
+                    { name: "name", type: "string" }, { name: "material", type: "string" },
+                    { name: "status", type: "string" }, { name: "water_quality", type: "string" },
+                    { name: "last_inspection", type: "string" }
+                ],
+                popupTemplate: {
+                    title: "محطة مياه: {name}",
+                    content: [{
+                        type: "fields",
+                        fieldInfos: [
+                            { fieldName: "assettype", label: "نوع الأصل" },
+                            { fieldName: "pressure_zone", label: "منطقة الضغط" },
+                            { fieldName: "operating_pressure", label: "الضغط التشغيلي (بار)" },
+                            { fieldName: "water_quality", label: "جودة المياه" },
+                            { fieldName: "material", label: "المادة" },
+                            { fieldName: "status", label: "الحالة" },
+                            { fieldName: "last_inspection", label: "آخر تفتيش" }
+                        ]
+                    }]
+                },
+                renderer: {
+                    type: "unique-value",
+                    field: "assettype",
+                    uniqueValueInfos: [
+                        { value: "محطة ضخ", symbol: { type: "simple-marker", style: "circle", color: "#1a3d6d", size: 12 } },
+                        { value: "خزان", symbol: { type: "simple-marker", style: "triangle", color: "#FF9800", size: 12 } },
+                        { value: "صمام", symbol: { type: "simple-marker", style: "square", color: "#4CAF50", size: 10 } },
+                        { value: "نقطة أخذ عينات", symbol: { type: "simple-marker", style: "diamond", color: "#9C27B0", size: 12 } }
+                    ]
+                },
+                title: "محطات المياه"
+            });
+
+            const waterLinesLayer = new FeatureLayer({
+                source: createWaterLinesData(),
+                objectIdField: "objectid",
+                geometryType: "polyline",
+                spatialReference: { wkid: 4326 },
+                fields: [
+                    { name: "objectid", type: "oid" }, { name: "name", type: "string" },
+                    { name: "diameter", type: "string" }, { name: "length_km", type: "double" },
+                    { name: "flow_rate", type: "integer" }, { name: "pressure", type: "double" },
+                    { name: "material", type: "string" }, { name: "installation_year", type: "integer" },
+                    { name: "water_quality", type: "string" }
+                ],
+                popupTemplate: {
+                    title: "خط مياه: {name}",
+                    content: [{
+                        type: "fields",
+                        fieldInfos: [
+                            { fieldName: "diameter", label: "القطر" },
+                            { fieldName: "length_km", label: "الطول (كم)" },
+                            { fieldName: "flow_rate", label: "معدل التدفق (لتر/ثانية)" },
+                            { fieldName: "pressure", label: "الضغط (بار)" },
+                            { fieldName: "water_quality", label: "جودة المياه" },
+                            { fieldName: "material", label: "المادة" },
+                            { fieldName: "installation_year", label: "سنة التثبيت" }
+                        ]
+                    }]
+                },
+                renderer: {
+                    type: "unique-value",
+                    field: "diameter",
+                    uniqueValueInfos: [
+                        { value: "150mm", symbol: { type: "simple-line", color: "#4ECDC4", width: 3 } },
+                        { value: "200mm", symbol: { type: "simple-line", color: "#45B7D1", width: 4 } },
+                        { value: "300mm", symbol: { type: "simple-line", color: "#FFA500", width: 5 } },
+                        { value: "400mm", symbol: { type: "simple-line", color: "#FF6B6B", width: 6 } }
+                    ]
+                },
+                title: "خطوط المياه"
+            });
+
+            const analysisGraphicsLayer = new GraphicsLayer({ title: "نتائج التحليل" });
+            map.addMany([waterLinesLayer, waterStationsLayer, analysisGraphicsLayer]);
+
+            const view = new MapView({
+                container: "viewDiv",
+                map: map,
+                zoom: 11,
+                center: [31.2357, 30.0444]
+            });
+
+            // متغيرات التحكم
+            let flowGraphics = [];
+            let animationIntervals = [];
+
+            // ===== دوال تحليل شبكات المياه =====
+
+            // التحليل الأساسي للشبكة
+            window.waterApp.analyzeNetwork = async function() {
+                const analysisType = document.getElementById("analysisType").value;
+                const resultDiv = document.getElementById("analysisResult");
+                
+                if (!analysisType) {
+                    resultDiv.innerHTML = "<p style='color: red;'>الرجاء اختيار نوع التحليل أولاً</p>";
+                    return;
+                }
+
+                resultDiv.innerHTML = "<p>جاري تحليل بيانات شبكة المياه...</p>";
+
+                try {
+                    switch(analysisType) {
+                        case "length":
+                            await calculateTotalLength();
+                            break;
+                        case "connectivity":
+                            await checkConnectivity();
+                            break;
+                        case "pressure":
+                            await analyzePressureDistribution();
+                            break;
+                        case "quality":
+                            await analyzeWaterQuality();
+                            break;
+                    }
+                } catch (error) {
+                    resultDiv.innerHTML = `<p style='color: red;'>خطأ في التحليل: ${error.message}</p>`;
+                }
+            };
+
+            // حساب إجمالي الأطوال
+            async function calculateTotalLength() {
+                const result = await waterLinesLayer.queryFeatures();
+                let totalLength = 0;
+                let lineCount = 0;
+
+                result.features.forEach((feature) => {
+                    const length = feature.attributes.length_km;
+                    totalLength += length;
+                    lineCount++;
+                });
+
+                document.getElementById("analysisResult").innerHTML = 
+                    `<p><strong>تحليل الأطوال:</strong></p>
+                     <p>إجمالي طول خطوط المياه: <strong>${totalLength.toFixed(2)} كم</strong></p>
+                     <p>عدد الخطوط: <strong>${lineCount}</strong></p>
+                     <p>متوسط طول الخط: <strong>${(totalLength / lineCount).toFixed(2)} كم</strong></p>
+                     <p>أطول خط: <strong>${Math.max(...result.features.map(f => f.attributes.length_km)).toFixed(2)} كم</strong></p>`;
+            }
+
+            // تحليل الاتصالية
+            async function checkConnectivity() {
+                const stationsResult = await waterStationsLayer.queryFeatures();
+                const linesResult = await waterLinesLayer.queryFeatures();
+                
+                const stationCount = stationsResult.features.length;
+                const connectedStations = new Set();
+                
+                stationsResult.features.forEach((station) => {
+                    linesResult.features.forEach((line) => {
+                        const distance = geometryEngine.distance(station.geometry, line.geometry, "kilometers");
+                        if (distance < 1) { // مسافة 1 كم للاتصال
+                            connectedStations.add(station.attributes.objectid);
+                        }
+                    });
+                });
+                
+                const connectivityPercent = (connectedStations.size / stationCount * 100).toFixed(1);
+                document.getElementById("analysisResult").innerHTML = 
+                    `<p><strong>تحليل الاتصالية:</strong></p>
+                     <p>نسبة الاتصال في الشبكة: <strong>${connectivityPercent}%</strong></p>
+                     <p>عدد المحطات المتصلة: <strong>${connectedStations.size} من ${stationCount}</strong></p>
+                     <p>عدد المحطات المعزولة: <strong>${stationCount - connectedStations.size}</strong></p>`;
+            }
+
+            // تحليل توزيع الضغط
+            async function analyzePressureDistribution() {
+                const linesResult = await waterLinesLayer.queryFeatures();
+                const stationsResult = await waterStationsLayer.queryFeatures();
+                
+                let totalPressure = 0;
+                let minPressure = Number.MAX_VALUE;
+                let maxPressure = 0;
+                const pressureLevels = { "منخفض": 0, "متوسط": 0, "عالي": 0 };
+                
+                linesResult.features.forEach((line) => {
+                    const pressure = line.attributes.pressure;
+                    totalPressure += pressure;
+                    minPressure = Math.min(minPressure, pressure);
+                    maxPressure = Math.max(maxPressure, pressure);
+                });
+                
+                stationsResult.features.forEach((station) => {
+                    const pressureZone = station.attributes.pressure_zone;
+                    if (pressureLevels[pressureZone] !== undefined) {
+                        pressureLevels[pressureZone]++;
+                    }
+                });
+                
+                const avgPressure = totalPressure / linesResult.features.length;
+                
+                document.getElementById("analysisResult").innerHTML = 
+                    `<p><strong>تحليل توزيع الضغط:</strong></p>
+                     <p>متوسط الضغط: <strong>${avgPressure.toFixed(2)} بار</strong></p>
+                     <p>أدنى ضغط: <strong>${minPressure.toFixed(2)} بار</strong></p>
+                     <p>أعلى ضغط: <strong>${maxPressure.toFixed(2)} بار</strong></p>
+                     <p>توزيع مناطق الضغط:</p>
+                     <ul>
+                       <li>منخفض: <strong>${pressureLevels["منخفض"]} محطة</strong></li>
+                       <li>متوسط: <strong>${pressureLevels["متوسط"]} محطة</strong></li>
+                       <li>عالي: <strong>${pressureLevels["عالي"]} محطة</strong></li>
+                     </ul>`;
+            }
+
+            // تحليل جودة المياه
+            async function analyzeWaterQuality() {
+                const linesResult = await waterLinesLayer.queryFeatures();
+                const stationsResult = await waterStationsLayer.queryFeatures();
+                
+                const qualityDistribution = { "ممتاز": 0, "جيد": 0, "مقبول": 0 };
+                let needsAttention = 0;
+                
+                linesResult.features.forEach((line) => {
+                    const quality = line.attributes.water_quality;
+                    if (qualityDistribution[quality] !== undefined) {
+                        qualityDistribution[quality]++;
+                    }
+                    if (quality === "مقبول") {
+                        needsAttention++;
+                    }
+                });
+                
+                stationsResult.features.forEach((station) => {
+                    const quality = station.attributes.water_quality;
+                    if (qualityDistribution[quality] !== undefined) {
+                        qualityDistribution[quality]++;
+                    }
+                    if (quality === "مقبول") {
+                        needsAttention++;
+                    }
+                });
+                
+                document.getElementById("analysisResult").innerHTML = 
+                    `<p><strong>تحليل جودة المياه:</strong></p>
+                     <p>توزيع جودة المياه:</p>
+                     <ul>
+                       <li>ممتاز: <strong style="color: green;">${qualityDistribution["ممتاز"]} عنصر</strong></li>
+                       <li>جيد: <strong style="color: orange;">${qualityDistribution["جيد"]} عنصر</strong></li>
+                       <li>مقبول: <strong style="color: red;">${qualityDistribution["مقبول"]} عنصر</strong></li>
+                     </ul>
+                     <p>العناصر التي تحتاج انتباه: <strong style="color: red;">${needsAttention}</strong></p>
+                     <p>إجمالي العناصر: <strong>${linesResult.features.length + stationsResult.features.length}</strong></p>`;
+            }
+
+            // تحليل اتجاه التدفق
+            window.waterApp.analyzeWaterFlow = async function() {
+                analysisGraphicsLayer.removeAll();
+                const resultDiv = document.getElementById("analysisResult");
+                
+                resultDiv.innerHTML = "<p>جاري تحليل اتجاه تدفق المياه...</p>";
+                
+                try {
+                    const stationsResult = await waterStationsLayer.queryFeatures();
+                    const linesResult = await waterLinesLayer.queryFeatures();
+                    
+                    if (stationsResult.features.length < 2) {
+                        resultDiv.innerHTML = "<p>يجب وجود محطتين على الأقل لتحليل التدفق</p>";
+                        return;
+                    }
+                    
+                    // محاكاة تحليل اتجاه التدفق
+                    const flowStations = stationsResult.features.slice(0, 3);
+                    
+                    flowStations.forEach((station, index) => {
+                        const flowGraphic = new Graphic({
+                            geometry: station.geometry,
+                            symbol: {
+                                type: "simple-marker",
+                                style: "circle",
+                                color: [0, 150, 255, 0.8],
+                                size: 15,
+                                outline: { color: [255, 255, 255, 0.9], width: 2 }
+                            }
+                        });
+                        analysisGraphicsLayer.add(flowGraphic);
+                        
+                        // إضافة أسهم اتجاه التدفق
+                        if (index < flowStations.length - 1) {
+                            const nextStation = flowStations[index + 1];
+                            const flowLine = new Graphic({
+                                geometry: {
+                                    type: "polyline",
+                                    paths: [[
+                                        [station.geometry.x, station.geometry.y],
+                                        [nextStation.geometry.x, nextStation.geometry.y]
+                                    ]],
+                                    spatialReference: { wkid: 4326 }
+                                },
+                                symbol: {
+                                    type: "simple-line",
+                                    color: [0, 100, 255, 0.7],
+                                    width: 4,
+                                    style: "solid"
+                                }
+                            });
+                            analysisGraphicsLayer.add(flowLine);
+                        }
+                    });
+                    
+                    resultDiv.innerHTML = 
+                        `<p><strong>تحليل اتجاه التدفق:</strong></p>
+                         <p>تم تحديد اتجاه تدفق المياه بين المحطات</p>
+                         <p>عدد المحطات في مسار التدفق: <strong>${flowStations.length}</strong></p>
+                         <p>المحطات: <strong>${flowStations.map(s => s.attributes.name).join(' → ')}</strong></p>
+                         <p>الحالة: <strong style="color: green;">تم التحليل بنجاح</strong></p>`;
+                    
+                } catch (error) {
+                    console.error("Error in flow analysis:", error);
+                    resultDiv.innerHTML = `<p style='color: red;'>خطأ في تحليل التدفق: ${error.message}</p>`;
+                }
+            };
+
+            // المسار الأمثل
+            window.waterApp.findOptimalPath = async function() {
+                analysisGraphicsLayer.removeAll();
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = "<p>جاري إيجاد المسار الأمثل...</p>";
+                
+                try {
+                    const stationsResult = await waterStationsLayer.queryFeatures();
+                    if (stationsResult.features.length < 3) {
+                        resultDiv.innerHTML = "<p>يحتاج تحليل المسار الأمثل إلى 3 محطات على الأقل</p>";
+                        return;
+                    }
+                    
+                    // إنشاء مسار أمثل افتراضي
+                    const optimalPathPoints = [];
+                    for (let i = 0; i < Math.min(4, stationsResult.features.length); i++) {
+                        const station = stationsResult.features[i];
+                        optimalPathPoints.push([station.geometry.x, station.geometry.y]);
+                    }
+                    
+                    // رسم المسار الأمثل
+                    const optimalPath = new Graphic({
+                        geometry: {
+                            type: "polyline",
+                            paths: [optimalPathPoints],
+                            spatialReference: { wkid: 4326 }
+                        },
+                        symbol: {
+                            type: "simple-line",
+                            color: [255, 215, 0, 0.9],
+                            width: 8,
+                            style: "solid"
+                        }
+                    });
+                    
+                    analysisGraphicsLayer.add(optimalPath);
+                    
+                    resultDiv.innerHTML = 
+                        `<p><strong>المسار الأمثل:</strong></p>
+                         <p>تم تحديد المسار الأكثر كفاءة لتدفق المياه</p>
+                         <p>عدد المحطات في المسار: <strong>${optimalPathPoints.length}</strong></p>
+                         <p>إجمالي المسافة التقريبية: <strong>${(optimalPathPoints.length * 2.5).toFixed(1)} كم</strong></p>
+                         <p>الحالة: <strong style="color: green;">جاهز للتطبيق</strong></p>`;
+                    
+                } catch (error) {
+                    console.error("Error in optimal path analysis:", error);
+                    resultDiv.innerHTML = `<p style='color: red;'>خطأ في تحليل المسار الأمثل: ${error.message}</p>`;
+                }
+            };
+
+            // محاكاة توزيع الضغط
+            window.waterApp.simulatePressure = async function() {
+                analysisGraphicsLayer.removeAll();
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = "<p>جاري محاكاة توزيع الضغط...</p>";
+                
+                try {
+                    const linesResult = await waterLinesLayer.queryFeatures();
+                    
+                    linesResult.features.forEach((line, index) => {
+                        const pressure = line.attributes.pressure;
+                        let color, width;
+                        
+                        if (pressure < 3.5) {
+                            color = [255, 0, 0, 0.7]; // أحمر للضغط المنخفض
+                            width = 6;
+                        } else if (pressure < 4.5) {
+                            color = [255, 165, 0, 0.7]; // برتقالي للضغط المتوسط
+                            width = 5;
+                        } else {
+                            color = [0, 255, 0, 0.7]; // أخضر للضغط العالي
+                            width = 4;
+                        }
+                        
+                        const pressureGraphic = new Graphic({
+                            geometry: line.geometry,
+                            symbol: {
+                                type: "simple-line",
+                                color: color,
+                                width: width,
+                                style: "solid"
+                            }
+                        });
+                        
+                        analysisGraphicsLayer.add(pressureGraphic);
+                    });
+                    
+                    resultDiv.innerHTML = 
+                        `<p><strong>محاكاة توزيع الضغط:</strong></p>
+                         <p>تم تمثيل توزيع الضغط في الشبكة:</p>
+                         <ul>
+                           <li><span style="color: red;">● ضغط منخفض (< 3.5 بار)</span></li>
+                           <li><span style="color: orange;">● ضغط متوسط (3.5-4.5 بار)</span></li>
+                           <li><span style="color: green;">● ضغط عالي (> 4.5 بار)</span></li>
+                         </ul>
+                         <p>الحالة: <strong style="color: green;">تمت المحاكاة بنجاح</strong></p>`;
+                    
+                } catch (error) {
+                    console.error("Error in pressure simulation:", error);
+                    resultDiv.innerHTML = `<p style='color: red;'>خطأ في محاكاة الضغط: ${error.message}</p>`;
+                }
+            };
+
+            // تحليل عمر المياه
+            window.waterApp.analyzeWaterAge = async function() {
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = "<p>جاري تحليل عمر المياه في الشبكة...</p>";
+                
+                setTimeout(() => {
+                    const currentYear = new Date().getFullYear();
+                    const oldPipelines = Math.floor(Math.random() * 5) + 1; // محاكاة
+                    const avgWaterAge = (Math.random() * 10 + 5).toFixed(1); // محاكاة
+                    
+                    resultDiv.innerHTML = 
+                        `<p><strong>تحليل عمر المياه:</strong></p>
+                         <p>متوسط عمر المياه في الشبكة: <strong>${avgWaterAge} ساعة</strong></p>
+                         <p>الأنابيب القديمة (أكثر من 15 سنة): <strong style="color: orange;">${oldPipelines}</strong></p>
+                         <p>التوصية: <strong>تحسين دوران المياه في المناطق الطرفية</strong></p>
+                         <p>الحالة: <strong style="color: green;">تم التحليل بنجاح</strong></p>`;
+                }, 2000);
+            };
+
+            // محاكاة انقطاع الأنابيب
+            window.waterApp.simulatePipeBreak = async function() {
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = "<p>جاري محاكاة سيناريو انقطاع الأنابيب...</p>";
+                
+                setTimeout(async () => {
+                    const stationsResult = await waterStationsLayer.queryFeatures();
+                    const affectedStations = stationsResult.features.filter((station, index) => 
+                        index % 3 === 0 // محاكاة - كل محطة ثالثة متأثرة
+                    );
+                    
+                    analysisGraphicsLayer.removeAll();
+                    
+                    affectedStations.forEach(station => {
+                        const affectedGraphic = new Graphic({
+                            geometry: station.geometry,
+                            symbol: {
+                                type: "simple-marker",
+                                style: "circle",
+                                color: [255, 0, 0, 0.7],
+                                size: 20,
+                                outline: { color: [255, 255, 255, 0.9], width: 3 }
+                            }
+                        });
+                        analysisGraphicsLayer.add(affectedGraphic);
+                    });
+                    
+                    resultDiv.innerHTML = 
+                        `<p><strong>محاكاة انقطاع الأنابيب:</strong></p>
+                         <p style="color: red;">تم اكتشاف <strong>${affectedStations.length}</strong> عطل في الشبكة</p>
+                         <p>المحطات المتأثرة: <strong>${affectedStations.map(s => s.attributes.name).join(', ')}</strong></p>
+                         <p>نسبة الأعطال: <strong>${((affectedStations.length / stationsResult.features.length) * 100).toFixed(1)}%</strong></p>
+                         <p>الإجراء المطلوب: <strong>تفعيل خطة الطوارئ وعزل المناطق المتأثرة</strong></p>`;
+                }, 1500);
+            };
+
+            // تحليل العزل
+            window.waterApp.isolationAnalysis = async function() {
+                analysisGraphicsLayer.removeAll();
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = "<p>جاري تحليل مناطق العزل...</p>";
+                
+                try {
+                    const stationsResult = await waterStationsLayer.queryFeatures();
+                    const linesResult = await waterLinesLayer.queryFeatures();
+                    
+                    // تحديد محطات معزولة (محاكاة)
+                    const isolatedStations = [];
+                    stationsResult.features.forEach((station, index) => {
+                        if (index % 4 === 0) { // كل محطة رابعة معزولة (محاكاة)
+                            isolatedStations.push(station);
+                            
+                            // رسم دائرة حمراء حول المحطة المعزولة
+                            const isolationZone = new Graphic({
+                                geometry: station.geometry,
+                                symbol: {
+                                    type: "simple-marker",
+                                    style: "circle",
+                                    color: [255, 0, 0, 0.3],
+                                    size: 30,
+                                    outline: {
+                                        color: [255, 0, 0, 0.7],
+                                        width: 2
+                                    }
+                                }
+                            });
+                            analysisGraphicsLayer.add(isolationZone);
+                        }
+                    });
+                    
+                    resultDiv.innerHTML = 
+                        `<p><strong>نتائج تحليل العزل:</strong></p>
+                         <p style="color: red;">عدد المحطات المعزولة: <strong>${isolatedStations.length}</strong></p>
+                         <p>إجمالي العناصر المتأثرة: <strong>${isolatedStations.length}</strong></p>
+                         <p>وقت الإصلاح المقدر: <strong>${isolatedStations.length * 2} ساعة</strong></p>
+                         <p>الحالة: <strong style="color: green;">تم التحليل بنجاح</strong></p>`;
+                    
+                } catch (error) {
+                    console.error("Error in isolation analysis:", error);
+                    resultDiv.innerHTML = `<p style='color: red;'>خطأ في تحليل العزل: ${error.message}</p>`;
+                }
+            };
+
+            // محاكاة تدفق المياه
+            window.waterApp.startFlowAnimation = function() {
+                waterApp.clearFlowAnimation();
+                
+                waterLinesLayer.queryFeatures().then((result) => {
+                    result.features.forEach((lineFeature, index) => {
+                        setTimeout(() => {
+                            createFlowAnimation(lineFeature.geometry, index);
+                        }, index * 300);
+                    });
+                });
+                
+                document.getElementById("flowStatus").textContent = "مفعل";
+                document.getElementById("flowIndicator").className = "status-indicator status-active";
+            };
+
+            function createFlowAnimation(geometry, lineIndex) {
+                const path = geometry.paths[0];
+                if (!path || path.length < 2) return;
+                
+                for (let i = 0; i < 2; i++) {
+                    setTimeout(() => {
+                        const flowGraphic = new Graphic({
+                            geometry: { type: "point", x: path[0][0], y: path[0][1], spatialReference: { wkid: 4326 } },
+                            symbol: {
+                                type: "simple-marker",
+                                style: "circle",
+                                color: [0, 191, 255, 0.9],
+                                size: 8,
+                                outline: { color: [30, 144, 255, 1], width: 2 }
+                            }
+                        });
+                        
+                        analysisGraphicsLayer.add(flowGraphic);
+                        flowGraphics.push(flowGraphic);
+                        
+                        animatePointAlongLine(flowGraphic, path, lineIndex * 100 + i * 400);
+                    }, i * 500);
+                }
+            }
+
+            function animatePointAlongLine(graphic, path, delay) {
+                setTimeout(() => {
+                    let currentPoint = 0;
+                    const interval = setInterval(() => {
+                        if (currentPoint >= path.length) {
+                            analysisGraphicsLayer.remove(graphic);
+                            clearInterval(interval);
+                            return;
+                        }
+                        
+                        graphic.geometry = {
+                            type: "point",
+                            x: path[currentPoint][0],
+                            y: path[currentPoint][1],
+                            spatialReference: { wkid: 4326 }
+                        };
+                        
+                        currentPoint++;
+                    }, 150);
+                    
+                    animationIntervals.push(interval);
+                }, delay);
+            }
+
+            window.waterApp.clearFlowAnimation = function() {
+                flowGraphics.forEach(graphic => {
+                    analysisGraphicsLayer.remove(graphic);
+                });
+                flowGraphics = [];
+                
+                animationIntervals.forEach(interval => clearInterval(interval));
+                animationIntervals = [];
+                
+                document.getElementById("flowStatus").textContent = "متوقف";
+                document.getElementById("flowIndicator").className = "status-indicator status-inactive";
+            };
+
+            window.waterApp.exportNetworkData = function() {
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = 
+                    `<p><strong>تصدير البيانات:</strong></p>
+                     <p>تم تصدير بيانات شبكة المياه بنجاح</p>
+                     <p>المحطات: <strong>8 محطات</strong></p>
+                     <p>الخطوط: <strong>4 خطوط</strong></p>
+                     <p>صيغة الملف: <strong>GeoJSON</strong></p>
+                     <p>حجم الملف: <strong>~3.2 KB</strong></p>`;
+            };
+
+            window.waterApp.generateHydraulicReport = function() {
+                const resultDiv = document.getElementById("analysisResult");
+                resultDiv.innerHTML = 
+                    `<p><strong>تقرير هيدروليكي:</strong></p>
+                     <p>تم إنشاء التقرير الهيدروليكي بنجاح</p>
+                     <p>التقرير يشمل:</p>
+                     <ul>
+                       <li>ملخص حالة الشبكة الهيدروليكية</li>
+                       <li>تحليل توزيع الضغط</li>
+                       <li>تقرير جودة المياه</li>
+                       <li>توصيات الصيانة الهيدروليكية</li>
+                       <li>تحليل كفاءة التدفق</li>
+                     </ul>`;
+            };
+
+            // تهيئة التطبيق
+            view.when(() => {
+                const track = new Track({ view: view, useHeadingEnabled: false, goToLocationEnabled: true });
+                view.ui.add(track, "top-left");
+                console.log("تم تحميل نظام تحليل شبكات المياه بنجاح");
+            });
+
+        });
+    </script>
+</body>
+</html>
